@@ -1,0 +1,551 @@
+{
+  "h1": {
+    "val": {
+      "horizon_h": 1,
+      "n": 22811,
+      "winters": [
+        2022
+      ],
+      "mae_log": {
+        "model": 0.13663441300349277,
+        "persistence": 0.13715722664671415,
+        "climatology": 0.445701985558816
+      },
+      "fog": {
+        "base_rate": 0.165095787120249,
+        "model": {
+          "pod": 0.8754646840148699,
+          "far": 0.07309530503233061,
+          "csi": 0.8189269746646796,
+          "hits": 3297,
+          "misses": 469,
+          "false_alarms": 260
+        },
+        "persistence": {
+          "pod": 0.8770578863515667,
+          "far": 0.12895569620253164,
+          "csi": 0.7762632197414806,
+          "hits": 3303,
+          "misses": 463,
+          "false_alarms": 489
+        },
+        "brier_model": 0.023609960608720764,
+        "brier_climatology": 0.09792462805295739,
+        "onset_events": 463,
+        "onset_model": {
+          "pod": 0.28509719222462204,
+          "far": 0.391705069124424,
+          "csi": 0.24087591240875914,
+          "hits": 132,
+          "misses": 331,
+          "false_alarms": 85
+        },
+        "onset_persistence": {
+          "pod": 0.0,
+          "far": NaN,
+          "csi": 0.0,
+          "hits": 0,
+          "misses": 463,
+          "false_alarms": 0
+        },
+        "brier_skill_vs_clim": 0.7588966016194357
+      },
+      "dense": {
+        "base_rate": 0.030204725790188944,
+        "model": {
+          "pod": 0.865021770682148,
+          "far": 0.16759776536312848,
+          "csi": 0.7367119901112484,
+          "hits": 596,
+          "misses": 93,
+          "false_alarms": 120
+        },
+        "persistence": {
+          "pod": 0.8272859216255443,
+          "far": 0.1810344827586207,
+          "csi": 0.6993865030674846,
+          "hits": 570,
+          "misses": 119,
+          "false_alarms": 126
+        },
+        "brier_model": 0.007005420778212454,
+        "brier_climatology": 0.025510144420139654,
+        "onset_events": 119,
+        "onset_model": {
+          "pod": 0.35294117647058826,
+          "far": 0.4939759036144578,
+          "csi": 0.2625,
+          "hits": 42,
+          "misses": 77,
+          "false_alarms": 41
+        },
+        "onset_persistence": {
+          "pod": 0.0,
+          "far": NaN,
+          "csi": 0.0,
+          "hits": 0,
+          "misses": 119,
+          "false_alarms": 0
+        },
+        "brier_skill_vs_clim": 0.7253868632479461
+      }
+    },
+    "test": {
+      "horizon_h": 1,
+      "n": 44547,
+      "winters": [
+        2023,
+        2024
+      ],
+      "mae_log": {
+        "model": 0.16207176918457056,
+        "persistence": 0.16598595096178198,
+        "climatology": 0.5696902385224905
+      },
+      "fog": {
+        "base_rate": 0.2155476238579478,
+        "model": {
+          "pod": 0.8937721308060821,
+          "far": 0.07869028448738594,
+          "csi": 0.8303821964199323,
+          "hits": 8582,
+          "misses": 1020,
+          "false_alarms": 733
+        },
+        "persistence": {
+          "pod": 0.8874192876484066,
+          "far": 0.1168117744610282,
+          "csi": 0.794202628390344,
+          "hits": 8521,
+          "misses": 1081,
+          "false_alarms": 1127
+        },
+        "brier_model": 0.029200067958415652,
+        "brier_climatology": 0.12974722335745478,
+        "onset_events": 1081,
+        "onset_model": {
+          "pod": 0.27012025901942643,
+          "far": 0.4552238805970149,
+          "csi": 0.22037735849056603,
+          "hits": 292,
+          "misses": 789,
+          "false_alarms": 244
+        },
+        "onset_persistence": {
+          "pod": 0.0,
+          "far": NaN,
+          "csi": 0.0,
+          "hits": 0,
+          "misses": 1081,
+          "false_alarms": 0
+        },
+        "brier_skill_vs_clim": 0.7749464905467056
+      },
+      "dense": {
+        "base_rate": 0.04334747569982266,
+        "model": {
+          "pod": 0.8643190056965303,
+          "far": 0.14933741080530072,
+          "csi": 0.7504496402877698,
+          "hits": 1669,
+          "misses": 262,
+          "false_alarms": 293
+        },
+        "persistence": {
+          "pod": 0.8404971517348524,
+          "far": 0.18113017154389505,
+          "csi": 0.7087336244541484,
+          "hits": 1623,
+          "misses": 308,
+          "false_alarms": 359
+        },
+        "brier_model": 0.009304081381681895,
+        "brier_climatology": 0.036101569804277464,
+        "onset_events": 308,
+        "onset_model": {
+          "pod": 0.3181818181818182,
+          "far": 0.5196078431372549,
+          "csi": 0.23671497584541062,
+          "hits": 98,
+          "misses": 210,
+          "false_alarms": 106
+        },
+        "onset_persistence": {
+          "pod": 0.0,
+          "far": NaN,
+          "csi": 0.0,
+          "hits": 0,
+          "misses": 308,
+          "false_alarms": 0
+        },
+        "brier_skill_vs_clim": 0.7422804207095861
+      }
+    }
+  },
+  "h3": {
+    "val": {
+      "horizon_h": 3,
+      "n": 26341,
+      "winters": [
+        2022
+      ],
+      "mae_log": {
+        "model": 0.24204743983961582,
+        "persistence": 0.33204672270388597,
+        "climatology": 0.43256742659094854
+      },
+      "fog": {
+        "base_rate": 0.1889829543297521,
+        "model": {
+          "pod": 0.8376858175974287,
+          "far": 0.20130243248419843,
+          "csi": 0.6916569912091558,
+          "hits": 4170,
+          "misses": 808,
+          "false_alarms": 1051
+        },
+        "persistence": {
+          "pod": 0.7263961430293291,
+          "far": 0.28396039603960394,
+          "csi": 0.5639426076107299,
+          "hits": 3616,
+          "misses": 1362,
+          "false_alarms": 1434
+        },
+        "brier_model": 0.048741633551711884,
+        "brier_climatology": 0.10387058237901443,
+        "onset_events": 1362,
+        "onset_model": {
+          "pod": 0.5462555066079295,
+          "far": 0.45253863134657835,
+          "csi": 0.37632776934749623,
+          "hits": 744,
+          "misses": 618,
+          "false_alarms": 615
+        },
+        "onset_persistence": {
+          "pod": 0.0,
+          "far": NaN,
+          "csi": 0.0,
+          "hits": 0,
+          "misses": 1362,
+          "false_alarms": 0
+        },
+        "brier_skill_vs_clim": 0.5307465074773718
+      },
+      "dense": {
+        "base_rate": 0.02847272313124027,
+        "model": {
+          "pod": 0.7373333333333333,
+          "far": 0.34400948991696323,
+          "csi": 0.5317307692307692,
+          "hits": 553,
+          "misses": 197,
+          "false_alarms": 290
+        },
+        "persistence": {
+          "pod": 0.5826666666666667,
+          "far": 0.4280104712041885,
+          "csi": 0.40575673166202414,
+          "hits": 437,
+          "misses": 313,
+          "false_alarms": 327
+        },
+        "brier_model": 0.012591507498625306,
+        "brier_climatology": 0.02426322943936149,
+        "onset_events": 313,
+        "onset_model": {
+          "pod": 0.46645367412140576,
+          "far": 0.5548780487804879,
+          "csi": 0.29494949494949496,
+          "hits": 146,
+          "misses": 167,
+          "false_alarms": 182
+        },
+        "onset_persistence": {
+          "pod": 0.0,
+          "far": NaN,
+          "csi": 0.0,
+          "hits": 0,
+          "misses": 313,
+          "false_alarms": 0
+        },
+        "brier_skill_vs_clim": 0.48104568973005335
+      }
+    },
+    "test": {
+      "horizon_h": 3,
+      "n": 50873,
+      "winters": [
+        2023,
+        2024
+      ],
+      "mae_log": {
+        "model": 0.28892505403353314,
+        "persistence": 0.4063627388628589,
+        "climatology": 0.5608178805915761
+      },
+      "fog": {
+        "base_rate": 0.2493070980677373,
+        "model": {
+          "pod": 0.8604431128281952,
+          "far": 0.19532517327827753,
+          "csi": 0.7117792851552309,
+          "hits": 10913,
+          "misses": 1770,
+          "false_alarms": 2649
+        },
+        "persistence": {
+          "pod": 0.75376488212568,
+          "far": 0.2584548557244803,
+          "csi": 0.5969403684046206,
+          "hits": 9560,
+          "misses": 3123,
+          "false_alarms": 3332
+        },
+        "brier_model": 0.05896249797588106,
+        "brier_climatology": 0.1381276043774129,
+        "onset_events": 3123,
+        "onset_model": {
+          "pod": 0.5574767851424912,
+          "far": 0.45078864353312303,
+          "csi": 0.38246924428822493,
+          "hits": 1741,
+          "misses": 1382,
+          "false_alarms": 1429
+        },
+        "onset_persistence": {
+          "pod": 0.0,
+          "far": NaN,
+          "csi": 0.0,
+          "hits": 0,
+          "misses": 3123,
+          "false_alarms": 0
+        },
+        "brier_skill_vs_clim": 0.5731302353237453
+      },
+      "dense": {
+        "base_rate": 0.03992294537377391,
+        "model": {
+          "pod": 0.7114721811915312,
+          "far": 0.3253968253968254,
+          "csi": 0.5296920821114369,
+          "hits": 1445,
+          "misses": 586,
+          "false_alarms": 697
+        },
+        "persistence": {
+          "pod": 0.5765632693254554,
+          "far": 0.44502369668246444,
+          "csi": 0.3942760942760943,
+          "hits": 1171,
+          "misses": 860,
+          "false_alarms": 939
+        },
+        "brier_model": 0.017408463309319586,
+        "brier_climatology": 0.0334375359215135,
+        "onset_events": 860,
+        "onset_model": {
+          "pod": 0.42209302325581394,
+          "far": 0.5445420326223338,
+          "csi": 0.28052550231839257,
+          "hits": 363,
+          "misses": 497,
+          "false_alarms": 434
+        },
+        "onset_persistence": {
+          "pod": 0.0,
+          "far": NaN,
+          "csi": 0.0,
+          "hits": 0,
+          "misses": 860,
+          "false_alarms": 0
+        },
+        "brier_skill_vs_clim": 0.4793736192110051
+      }
+    }
+  },
+  "h6": {
+    "val": {
+      "horizon_h": 6,
+      "n": 26243,
+      "winters": [
+        2022
+      ],
+      "mae_log": {
+        "model": 0.31043897075547705,
+        "persistence": 0.5343148704966443,
+        "climatology": 0.4329412473302619
+      },
+      "fog": {
+        "base_rate": 0.18904088709370118,
+        "model": {
+          "pod": 0.739568635355775,
+          "far": 0.2346683354192741,
+          "csi": 0.6028590207032534,
+          "hits": 3669,
+          "misses": 1292,
+          "false_alarms": 1125
+        },
+        "persistence": {
+          "pod": 0.5686353557750453,
+          "far": 0.43961064759634483,
+          "csi": 0.3932255366601617,
+          "hits": 2821,
+          "misses": 2140,
+          "false_alarms": 2213
+        },
+        "brier_model": 0.06419644775531747,
+        "brier_climatology": 0.10468989308038514,
+        "onset_events": 2140,
+        "onset_model": {
+          "pod": 0.5649532710280374,
+          "far": 0.3844195519348269,
+          "csi": 0.41761658031088084,
+          "hits": 1209,
+          "misses": 931,
+          "false_alarms": 755
+        },
+        "onset_persistence": {
+          "pod": 0.0,
+          "far": NaN,
+          "csi": 0.0,
+          "hits": 0,
+          "misses": 2140,
+          "false_alarms": 0
+        },
+        "brier_skill_vs_clim": 0.38679421798602054
+      },
+      "dense": {
+        "base_rate": 0.028655260450405822,
+        "model": {
+          "pod": 0.6914893617021277,
+          "far": 0.4666666666666667,
+          "csi": 0.43082021541010773,
+          "hits": 520,
+          "misses": 232,
+          "false_alarms": 455
+        },
+        "persistence": {
+          "pod": 0.3271276595744681,
+          "far": 0.6758893280632411,
+          "csi": 0.19446640316205532,
+          "hits": 246,
+          "misses": 506,
+          "false_alarms": 513
+        },
+        "brier_model": 0.01601741791153564,
+        "brier_climatology": 0.024439020064500553,
+        "onset_events": 506,
+        "onset_model": {
+          "pod": 0.6007905138339921,
+          "far": 0.5455904334828101,
+          "csi": 0.34902411021814006,
+          "hits": 304,
+          "misses": 202,
+          "false_alarms": 365
+        },
+        "onset_persistence": {
+          "pod": 0.0,
+          "far": NaN,
+          "csi": 0.0,
+          "hits": 0,
+          "misses": 506,
+          "false_alarms": 0
+        },
+        "brier_skill_vs_clim": 0.3445965562750979
+      }
+    },
+    "test": {
+      "horizon_h": 6,
+      "n": 50076,
+      "winters": [
+        2023,
+        2024
+      ],
+      "mae_log": {
+        "model": 0.37179546628370364,
+        "persistence": 0.6653678386531163,
+        "climatology": 0.5604599169871315
+      },
+      "fog": {
+        "base_rate": 0.2507588465532391,
+        "model": {
+          "pod": 0.7593374213586047,
+          "far": 0.2042230011684193,
+          "csi": 0.6354972007464676,
+          "hits": 9535,
+          "misses": 3022,
+          "false_alarms": 2447
+        },
+        "persistence": {
+          "pod": 0.5936927610097953,
+          "far": 0.4190758201511728,
+          "csi": 0.41566768887649846,
+          "hits": 7455,
+          "misses": 5102,
+          "false_alarms": 5378
+        },
+        "brier_model": 0.07700027076338943,
+        "brier_climatology": 0.1385955536732243,
+        "onset_events": 5102,
+        "onset_model": {
+          "pod": 0.5703645629165033,
+          "far": 0.33348602840128266,
+          "csi": 0.44373284537968893,
+          "hits": 2910,
+          "misses": 2192,
+          "false_alarms": 1456
+        },
+        "onset_persistence": {
+          "pod": 0.0,
+          "far": NaN,
+          "csi": 0.0,
+          "hits": 0,
+          "misses": 5102,
+          "false_alarms": 0
+        },
+        "brier_skill_vs_clim": 0.44442466787254986
+      },
+      "dense": {
+        "base_rate": 0.04015895838325745,
+        "model": {
+          "pod": 0.6399801093983093,
+          "far": 0.4749082007343941,
+          "csi": 0.4053543307086614,
+          "hits": 1287,
+          "misses": 724,
+          "false_alarms": 1164
+        },
+        "persistence": {
+          "pod": 0.3088015912481353,
+          "far": 0.7066603684459141,
+          "csi": 0.1770744225834046,
+          "hits": 621,
+          "misses": 1390,
+          "false_alarms": 1496
+        },
+        "brier_model": 0.023059593031356674,
+        "brier_climatology": 0.03361562719038113,
+        "onset_events": 1390,
+        "onset_model": {
+          "pod": 0.5352517985611511,
+          "far": 0.5736389684813754,
+          "csi": 0.3111668757841907,
+          "hits": 744,
+          "misses": 646,
+          "false_alarms": 1001
+        },
+        "onset_persistence": {
+          "pod": 0.0,
+          "far": NaN,
+          "csi": 0.0,
+          "hits": 0,
+          "misses": 1390,
+          "false_alarms": 0
+        },
+        "brier_skill_vs_clim": 0.31402163342782996
+      }
+    }
+  }
+}

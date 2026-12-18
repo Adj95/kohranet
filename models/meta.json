@@ -1,0 +1,83 @@
+{
+  "features": [
+    "lvis",
+    "lvis_lag1",
+    "lvis_lag2",
+    "lvis_lag3",
+    "lvis_lag6",
+    "lvis_lag12",
+    "lvis_lag24",
+    "lvis_d1",
+    "lvis_d3",
+    "lvis_min6",
+    "temp_c",
+    "dew_c",
+    "rh",
+    "spread",
+    "spread_d3",
+    "temp_d1",
+    "temp_d3",
+    "rh_d3",
+    "slp_hpa",
+    "slp_d3",
+    "wind_spd",
+    "wind_u",
+    "wind_v",
+    "wind_spd_mean3",
+    "calm",
+    "cig_m",
+    "fog_wx",
+    "mist_wx",
+    "hrs_since_fog",
+    "hour_sin",
+    "hour_cos",
+    "doy_sin",
+    "doy_cos",
+    "nb_lvis_mean",
+    "nb_lvis_min",
+    "nb_lvis_d3_mean",
+    "nb_count",
+    "nb_west_lvis_mean",
+    "regional_fog_frac",
+    "lat",
+    "lon",
+    "elev_m"
+  ],
+  "horizons": {
+    "1": {
+      "thresholds": {
+        "fog": 0.5099999999999999,
+        "dense": 0.37999999999999995
+      }
+    },
+    "3": {
+      "thresholds": {
+        "fog": 0.35999999999999993,
+        "dense": 0.27999999999999997
+      }
+    },
+    "6": {
+      "thresholds": {
+        "fog": 0.43999999999999995,
+        "dense": 0.24999999999999994
+      }
+    }
+  },
+  "train_winters": [
+    2014,
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021
+  ],
+  "val_winters": [
+    2022
+  ],
+  "test_winters": [
+    2023,
+    2024
+  ]
+}
