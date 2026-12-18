@@ -14,9 +14,9 @@ import pandas as pd
 
 from kohranet.features import haversine_km
 
-# Indo-Gangetic Plain bounding box (Punjab to West Bengal).
-LAT_MIN, LAT_MAX = 22.0, 32.5
-LON_MIN, LON_MAX = 73.5, 89.5
+# Indo-Gangetic Plain bounding box (Punjab to West Bengal), padded so the 250 km station radius is not clipped.
+LAT_MIN, LAT_MAX = 21.0, 33.5
+LON_MIN, LON_MAX = 72.5, 90.5
 STEP_DEG = 0.25
 MAX_KM = 250.0
 IDW_POWER = 2.0

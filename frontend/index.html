@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KohraNet · Fog nowcast for North India</title>
+  <link rel="stylesheet" href="vendor/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="logo">कोहरा</span>
+      <div>
+        <h1>KohraNet</h1>
+        <p>Fog nowcast for the Indo-Gangetic Plain · next 1 to 6 hours</p>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="seg" id="mode">
+        <button data-mode="live" class="on">Live</button>
+        <button data-mode="replay">Replay a fog night</button>
+      </div>
+      <div class="seg" id="horizon">
+        <button data-h="1">+1 h</button>
+        <button data-h="3" class="on">+3 h</button>
+        <button data-h="6">+6 h</button>
+      </div>
+      <div class="seg" id="lang">
+        <button data-lang="en" class="on">EN</button>
+        <button data-lang="hi">हिंदी</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="replaybar" hidden>
+    <select id="event"></select>
+    <button id="play" title="Play">▶</button>
+    <input id="slider" type="range" min="0" max="0" value="0">
+    <span id="frameTime"></span>
+  </div>
+
+  <main>
+    <div id="map"></div>
+    <aside>
+      <section id="status">
+        <div id="issued">Loading…</div>
+        <div id="legend">
+          <span><i class="lv RED"></i><b data-k="RED">Dense fog likely</b></span>
+          <span><i class="lv ORANGE"></i><b data-k="ORANGE">Dense fog possible</b></span>
+          <span><i class="lv YELLOW"></i><b data-k="YELLOW">Fog likely</b></span>
+          <span><i class="lv GREEN"></i><b data-k="GREEN">Clear</b></span>
+        </div>
+      </section>
+      <section id="tabs">
+        <button data-tab="road" class="on">🚗 Roads</button>
+        <button data-tab="rail">🚆 Rail</button>
+        <button data-tab="air">✈️ Airports</button>
+      </section>
+      <section id="bulletin"></section>
+      <section id="verify" hidden></section>
+      <section id="ask">
+        <h3>Ask the Fog Desk</h3>
+        <form id="askForm">
+          <input id="question" maxlength="500" placeholder="e.g. Can I drive Delhi to Agra at 5 AM?  /  क्या कल सुबह लखनऊ की फ्लाइट लेट होगी?">
+          <button type="submit">Ask</button>
+        </form>
+        <div id="answer"></div>
+      </section>
+      <footer>
+        Forecasts from a LightGBM model trained on 10 winters of airport METARs
+        (NOAA Global Hourly on AWS Open Data). Advisories written by Strands agents on Amazon Bedrock;
+        alert levels are set by the model, never by the AI. Not an official IMD forecast.
+      </footer>
+    </aside>
+  </main>
+
+  <script src="vendor/leaflet.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

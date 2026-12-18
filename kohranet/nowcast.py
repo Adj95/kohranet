@@ -91,6 +91,6 @@ def build_snapshot(hourly_recent: pd.DataFrame, models: dict[int, M.HorizonModel
             for rid, route in routes.items():
                 wps, names = C.waypoints(route)
                 risk = G.corridor_risk(grid, fields, wps, names)
-                snap[group].setdefault(rid, {"name": route["name"], "stops": names})[f"h{h}"] = {
+                snap[group].setdefault(rid, {"name": route["name"], "stops": names, "path": [list(w) for w in wps]})[f"h{h}"] = {
                     k: (_r(v) if isinstance(v, float) else v) for k, v in risk.items()}
     return snap

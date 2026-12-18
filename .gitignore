@@ -10,3 +10,4 @@ node_modules/
 .env
 data/processed/
 data/replay/
+frontend/replay/
