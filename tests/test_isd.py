@@ -66,10 +66,16 @@ def test_hourly_prefers_metar_and_rows_with_visibility():
         row("2024-01-01T06:00:00", vis="000900,1,9,9", rt="FM-12"),
         row("2024-01-01T06:00:00", vis="000400,1,9,9", rt="FM-15"),
     ])
-    out = isd.parse_isd_frame(raw).set_index("time")
+    out = isd.parse_isd_frame(raw, report_types=("FM-15", "FM-16", "FM-12")).set_index("time")
     assert out.loc[pd.Timestamp("2024-01-01T03:00:00Z"), "vis_m"] == 700
     assert out.loc[pd.Timestamp("2024-01-01T06:00:00Z"), "vis_m"] == 400
     assert out.loc[pd.Timestamp("2024-01-01T06:00:00Z"), "report_type"] == "FM-15"
+
+
+def test_default_is_metar_only_to_match_live_feed():
+    raw = _raw([row("2024-01-01T03:00:00", rt="FM-12"), row("2024-01-01T04:00:00", rt="FM-15")])
+    out = isd.parse_isd_frame(raw)
+    assert out.report_type.tolist() == ["FM-15"]
 
 
 def test_reports_far_from_hour_dropped_and_other_types_ignored():

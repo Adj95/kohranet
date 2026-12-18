@@ -160,7 +160,7 @@ FEATURES = (
     ["lvis"] + [f"lvis_lag{k}" for k in LAGS]
     + ["lvis_d1", "lvis_d3", "lvis_min6", "temp_c", "dew_c", "rh", "spread", "spread_d3",
        "temp_d1", "temp_d3", "rh_d3", "slp_hpa", "slp_d3", "wind_spd", "wind_u", "wind_v",
-       "wind_spd_mean3", "calm", "cig_m", "fog_wx", "mist_wx", "hrs_since_fog",
+       "wind_spd_mean3", "calm", "fog_wx", "mist_wx", "hrs_since_fog",
        "hour_sin", "hour_cos", "doy_sin", "doy_cos",
        "nb_lvis_mean", "nb_lvis_min", "nb_lvis_d3_mean", "nb_count", "nb_west_lvis_mean",
        "regional_fog_frac"]

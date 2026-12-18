@@ -31,6 +31,10 @@ CIG_UNLIMITED = 22000
 
 # Preference order when several reports fall into the same hour window.
 REPORT_PRIORITY = {"FM-15": 0, "FM-16": 1, "FM-12": 2}
+# The live feed (aviationweather.gov) only carries METAR/SPECI. Training on the
+# same report types avoids train/serve skew (SYNOP-only hours would otherwise
+# appear in training but never in production).
+METAR_TYPES = ("FM-15", "FM-16")
 
 WINDOW = pd.Timedelta(minutes=35)
 
@@ -125,7 +129,7 @@ def relative_humidity(temp_c: pd.Series, dew_c: pd.Series) -> pd.Series:
     return rh.clip(upper=100.0)
 
 
-def parse_isd_frame(raw: pd.DataFrame) -> pd.DataFrame:
+def parse_isd_frame(raw: pd.DataFrame, report_types=METAR_TYPES) -> pd.DataFrame:
     """Turn a raw ISD CSV frame into tidy hourly rows."""
     if raw.empty:
         return pd.DataFrame(columns=OUTPUT_COLUMNS)
@@ -147,7 +151,7 @@ def parse_isd_frame(raw: pd.DataFrame) -> pd.DataFrame:
     df["cig_m"] = parse_ceiling(raw["CIG"]) if "CIG" in raw else np.nan
     df["wx_code"] = parse_wx(raw["MW1"]) if "MW1" in raw else np.nan
 
-    df = df[df["report_type"].isin(REPORT_PRIORITY.keys())]
+    df = df[df["report_type"].isin(report_types)]
     df = df.dropna(subset=["obs_time"])
     # Dew point cannot exceed temperature; treat such pairs as bad dew point.
     df.loc[df["dew_c"] > df["temp_c"] + 0.5, "dew_c"] = np.nan
@@ -169,8 +173,8 @@ def parse_isd_frame(raw: pd.DataFrame) -> pd.DataFrame:
     return hourly[OUTPUT_COLUMNS].reset_index(drop=True)
 
 
-def read_isd_csv(path) -> pd.DataFrame:
+def read_isd_csv(path, report_types=METAR_TYPES) -> pd.DataFrame:
     usecols = lambda c: c in {"STATION", "DATE", "REPORT_TYPE", "VIS", "TMP",
                               "DEW", "WND", "SLP", "MA1", "CIG", "MW1"}
     raw = pd.read_csv(path, usecols=usecols, dtype=str, low_memory=False)
-    return parse_isd_frame(raw)
+    return parse_isd_frame(raw, report_types)

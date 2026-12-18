@@ -54,7 +54,7 @@ def test_snapshot_on_real_data_is_consistent_and_serialisable():
     from kohranet import nowcast as N
     models = M.load(ROOT / "models")
     hourly = pd.read_parquet(ROOT / "data/processed/hourly.parquet")
-    at = pd.Timestamp("2024-12-28T00:00Z")
+    at = pd.Timestamp("2024-01-23T12:00Z")
     recent = hourly[(hourly.time > at - pd.Timedelta(hours=30)) & (hourly.time <= at + pd.Timedelta(hours=12))]
     snap = N.build_snapshot(recent, models, at)
     s = json.dumps(snap)  # must be valid JSON (no NaN)
