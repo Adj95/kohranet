@@ -93,6 +93,12 @@ def test_api_routes(aws, records):
     assert r["statusCode"] == 400
     r = service.handle_api({"routeKey": "GET /nope"}, "kohra-bucket")
     assert r["statusCode"] == 404
+    # Lambda Function URL event shape
+    furl = {"routeKey": "$default", "rawPath": "/history/AIR%23VIDP", "requestContext": {"http": {"method": "GET"}}}
+    r = service.handle_api(furl, "kohra-bucket", "kt")
+    assert r["statusCode"] == 200 and len(json.loads(r["body"])["items"]) == 1
+    r = service.handle_api({"rawPath": "/snapshot/", "requestContext": {"http": {"method": "GET"}}}, "kohra-bucket")
+    assert r["statusCode"] == 200
 
 
 def test_live_path_matches_isd_path(records):

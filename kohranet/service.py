@@ -18,6 +18,7 @@ import os
 import pathlib
 import re
 import time
+import urllib.parse
 from decimal import Decimal
 
 import boto3
@@ -157,10 +158,23 @@ def _resp(status: int, body) -> dict:
             "body": json.dumps(body, ensure_ascii=False, default=str)}
 
 
+def _route(event: dict) -> tuple[str, dict]:
+    """Normalise API Gateway (routeKey) and Lambda Function URL (rawPath) events to "METHOD /path"."""
+    rk = event.get("routeKey")
+    if rk and rk != "$default":
+        return rk, event.get("pathParameters") or {}
+    method = (event.get("requestContext", {}).get("http", {}).get("method") or event.get("httpMethod") or "GET").upper()
+    path = (event.get("rawPath") or "/").rstrip("/") or "/"
+    if path.startswith("/history/"):
+        return f"{method} /history/{{id}}", {"id": urllib.parse.unquote(path[len("/history/"):])}
+    return f"{method} {path}", {}
+
+
 def handle_api(event: dict, bucket: str, table: str | None = None) -> dict:
-    route = event.get("routeKey") or f"{event.get('httpMethod', 'GET')} {event.get('rawPath', '/')}"
+    route, path_params = _route(event)
     params = event.get("queryStringParameters") or {}
-    path_params = event.get("pathParameters") or {}
+    if route.startswith("OPTIONS "):
+        return _resp(204, {})
     try:
         if route == "GET /snapshot":
             key = _replay_key(params["replay"], params["t"]) if params.get("replay") else "snapshots/latest.json"

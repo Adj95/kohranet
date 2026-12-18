@@ -1,0 +1,208 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  KohraNet - hourly fog nowcast for North India's Indo-Gangetic Plain.
+  EventBridge -> Lambda (LightGBM nowcast + Strands agents on Bedrock) -> S3 / DynamoDB / SNS,
+  served to a CloudFront-hosted map through a Lambda Function URL API.
+
+Parameters:
+  BedrockModelId:
+    Type: String
+    Default: global.amazon.nova-2-lite-v1:0
+    Description: Bedrock model or inference profile used by the Strands agents.
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Optional email address to subscribe to RED fog alerts.
+  UseAgents:
+    Type: String
+    Default: "1"
+    AllowedValues: ["0", "1"]
+    Description: 1 = agents write bulletin text with Bedrock; 0 = rule-based text only.
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+
+Globals:
+  Function:
+    Architectures: [x86_64]
+    MemorySize: 2048
+    Environment:
+      Variables:
+        BUCKET: !Ref DataBucket
+        TABLE: !Ref AlertsTable
+        KOHRANET_MODEL_ID: !Ref BedrockModelId
+        KOHRANET_BEDROCK_REGION: !Ref AWS::Region
+
+Resources:
+  DataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+
+  AlertsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: sk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+        - {AttributeName: sk, KeyType: RANGE}
+      TimeToLiveSpecification: {AttributeName: ttl, Enabled: true}
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: KohraNet fog alerts
+
+  AlertEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  NowcastFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Timeout: 600
+      Description: Hourly fetch of METARs, LightGBM nowcast, regional map, agent bulletin, alerts.
+      ImageConfig:
+        Command: ["kohranet.lambdas.nowcast_handler"]
+      Environment:
+        Variables:
+          TOPIC_ARN: !Ref AlertTopic
+          USE_AGENTS: !Ref UseAgents
+      Policies:
+        - S3CrudPolicy: {BucketName: !Ref DataBucket}
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - SNSPublishMessagePolicy: {TopicName: !GetAtt AlertTopic.TopicName}
+        - Statement:
+            - Effect: Allow
+              Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+              Resource: "*"
+      Events:
+        Hourly:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(10 * * * ? *)
+            Description: Run 10 minutes past every hour, after the hourly METARs are in.
+    Metadata:
+      DockerTag: kohranet-v1
+      DockerContext: .
+      Dockerfile: Dockerfile
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Timeout: 120
+      Description: Public read API (snapshot, bulletin, replays, history) and the Fog Desk chat agent.
+      ImageConfig:
+        Command: ["kohranet.lambdas.api_handler"]
+      Policies:
+        - S3ReadPolicy: {BucketName: !Ref DataBucket}
+        - DynamoDBReadPolicy: {TableName: !Ref AlertsTable}
+        - Statement:
+            - Effect: Allow
+              Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+              Resource: "*"
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins: ["*"]
+          AllowMethods: [GET, POST]
+          AllowHeaders: [content-type]
+    Metadata:
+      DockerTag: kohranet-v1
+      DockerContext: .
+      Dockerfile: Dockerfile
+
+  # Since Oct 2025 a public function URL needs lambda:InvokeFunction as well as
+  # lambda:InvokeFunctionUrl (SAM adds the latter). Scoped to calls via the URL.
+  ApiFunctionUrlInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ApiFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  FrontendOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${AWS::StackName}-frontend-oac"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  FrontendDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        HttpVersion: http2
+        Origins:
+          - Id: frontend
+            DomainName: !GetAtt FrontendBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt FrontendOAC.Id
+            S3OriginConfig: {OriginAccessIdentity: ""}
+        DefaultCacheBehavior:
+          TargetOriginId: frontend
+          ViewerProtocolPolicy: redirect-to-https
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6  # AWS managed CachingOptimized
+          Compress: true
+
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub "${FrontendBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}"
+
+Outputs:
+  ApiUrl:
+    Description: KohraNet API base URL (Lambda Function URL)
+    Value: !GetAtt ApiFunctionUrl.FunctionUrl
+  WebsiteUrl:
+    Description: KohraNet map
+    Value: !Sub "https://${FrontendDistribution.DomainName}"
+  DataBucketName:
+    Value: !Ref DataBucket
+  FrontendBucketName:
+    Value: !Ref FrontendBucket
+  DistributionId:
+    Value: !Ref FrontendDistribution
+  NowcastFunctionName:
+    Value: !Ref NowcastFunction
+  AlertTopicArn:
+    Value: !Ref AlertTopic

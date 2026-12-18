@@ -1,0 +1,7 @@
+.venv
+data
+tests
+frontend
+.git
+**/__pycache__
+.aws-sam

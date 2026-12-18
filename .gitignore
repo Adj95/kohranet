@@ -8,3 +8,5 @@ data/interim/
 node_modules/
 *.egg-info/
 .env
+data/processed/
+data/replay/
