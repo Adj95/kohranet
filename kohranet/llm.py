@@ -23,7 +23,7 @@ BEDROCK_MODEL_ID = os.environ.get("KOHRANET_MODEL_ID", "global.amazon.nova-2-lit
 BEDROCK_REGION = os.environ.get("KOHRANET_BEDROCK_REGION", os.environ.get("AWS_REGION", "ap-south-1"))
 ANTHROPIC_MODEL_ID = os.environ.get("KOHRANET_ANTHROPIC_MODEL", "claude-opus-5-5")
 OPENAI_MODEL_ID = os.environ.get("KOHRANET_OPENAI_MODEL", "gpt-5-mini")
-GEMINI_MODEL_ID = os.environ.get("KOHRANET_GEMINI_MODEL", "gemini-flash-latest")
+GEMINI_MODEL_ID = os.environ.get("KOHRANET_GEMINI_MODEL", "gemini-3.5-flash-lite")
 GROQ_MODEL_ID = os.environ.get("KOHRANET_GROQ_MODEL", "llama-3.3-70b-versatile")
 # Fallback order when Bedrock is blocked: (provider, key name).
 FALLBACKS = (("anthropic", "ANTHROPIC_API_KEY"), ("openai", "OPENAI_API_KEY"),
@@ -117,7 +117,8 @@ def make_model():
         return OpenAIModel(client_args={"api_key": _fallback_keys()["OPENAI_API_KEY"]}, model_id=OPENAI_MODEL_ID)
     if p == "gemini":
         from strands.models.gemini import GeminiModel
-        return GeminiModel(client_args={"api_key": _fallback_keys()["GEMINI_API_KEY"]}, model_id=GEMINI_MODEL_ID,
+        return GeminiModel(client_args={"api_key": _fallback_keys()["GEMINI_API_KEY"], "http_options": {"timeout": 60000}},
+                           model_id=GEMINI_MODEL_ID,
                            params={"temperature": 0.2})
     if p == "groq":  # OpenAI-compatible endpoint
         from strands.models.openai import OpenAIModel
