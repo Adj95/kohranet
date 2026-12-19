@@ -7,8 +7,14 @@ from kohranet import service
 
 
 def nowcast_handler(event, context):
-    """EventBridge hourly schedule -> fetch METARs, nowcast, bulletin, alerts."""
+    """EventBridge hourly schedule -> fetch METARs, nowcast, bulletin, alerts.
+
+    An event carrying "records" (AWC-format METAR records) runs on those instead of the live
+    feed: used for backfills and for testing the deployed function.
+    """
+    records = event.get("records") if isinstance(event, dict) else None
     return service.run_nowcast(
+        records=records,
         bucket=os.environ["BUCKET"], table=os.environ.get("TABLE"), topic_arn=os.environ.get("TOPIC_ARN"),
         use_agents=os.environ.get("USE_AGENTS", "1") == "1",
     )
