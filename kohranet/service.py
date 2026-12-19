@@ -153,8 +153,9 @@ def run_nowcast(bucket: str, table: str | None = None, topic_arn: str | None = N
 
 # ---------------------------------------------------------------- API
 def _resp(status: int, body) -> dict:
-    return {"statusCode": status, "headers": {"Content-Type": "application/json",
-                                              "Access-Control-Allow-Origin": "*"},
+    # No CORS headers here: the Lambda Function URL's CORS config adds them, and a second
+    # Access-Control-Allow-Origin makes browsers reject the response ("*, *").
+    return {"statusCode": status, "headers": {"Content-Type": "application/json"},
             "body": json.dumps(body, ensure_ascii=False, default=str)}
 
 
@@ -201,7 +202,11 @@ def handle_api(event: dict, bucket: str, table: str | None = None) -> dict:
             if not snap:
                 return _resp(404, {"error": "no snapshot"})
             from kohranet.agents import fog_desk
-            answer = str(fog_desk(snap)(q))
+            try:
+                answer = str(fog_desk(snap)(q))
+            except Exception as e:  # Bedrock unavailable (access, quota, throttling)
+                log.warning("fog desk failed: %s", e)
+                return _resp(503, {"error": "The Fog Desk is unavailable right now."})
             return _resp(200, {"answer": answer, "issued_at": snap["issued_at"]})
         return _resp(404, {"error": f"unknown route {route}"})
     except KeyError as e:

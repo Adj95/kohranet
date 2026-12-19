@@ -34,9 +34,10 @@
 
   // ------------------------------------------------------------- map
   const map = L.map("map", { zoomControl: true, preferCanvas: true }).fitBounds([[22, 73.5], [32.5, 89.5]]);
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png", {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    subdomains: "abcd", maxZoom: 10 }).addTo(map);
+  // Esri World Dark Gray Base: no API key needed (CARTO basemaps now require one).
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+    attribution: 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
+    maxZoom: 10 }).addTo(map);
   fetch("india_states.geojson").then((r) => r.json()).then((g) =>
     L.geoJSON(g, { style: { color: "#3a4a66", weight: 1, fill: false }, interactive: false }).addTo(map)).catch(() => {});
   const fogLayer = L.layerGroup().addTo(map);
