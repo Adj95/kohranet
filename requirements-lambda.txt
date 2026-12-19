@@ -2,4 +2,4 @@ pandas>=2.2
 numpy>=2.0
 lightgbm==4.7.0
 scipy>=1.11
-strands-agents==1.70.0
+strands-agents[anthropic,openai,gemini]==1.70.0

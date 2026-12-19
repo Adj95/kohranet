@@ -151,6 +151,28 @@ def run_nowcast(bucket: str, table: str | None = None, topic_arn: str | None = N
     return {"issued_at": snap["issued_at"], "stations": len(snap["stations"]), "new_red": len(red)}
 
 
+def regenerate_replay_bulletins(bucket: str, replay_id: str, frames: list[str] | None = None) -> dict:
+    """Rewrite a stored replay's bulletins with agent text (e.g. once a model provider is available).
+
+    Levels are recomputed deterministically from the stored snapshot; only the wording changes.
+    """
+    from kohranet.agents import generate_bulletin
+    index = get_json(bucket, "replay/index.json") or {"events": []}
+    ev = next((e for e in index["events"] if e["id"] == replay_id), None)
+    if ev is None:
+        raise KeyError(replay_id)
+    done, agent_sectors = [], 0
+    for t in frames or ev["frames"]:
+        snap = get_json(bucket, _replay_key(replay_id, t))
+        if not snap:
+            continue
+        bulletin = generate_bulletin(snap)
+        put_json(bucket, _replay_key(replay_id, t, "bulletin_"), bulletin)
+        agent_sectors += sum(1 for s in bulletin["sectors"].values() if s.get("source") == "agent")
+        done.append(t)
+    return {"replay": replay_id, "frames": done, "agent_sectors": agent_sectors}
+
+
 # ---------------------------------------------------------------- API
 def _resp(status: int, body) -> dict:
     # No CORS headers here: the Lambda Function URL's CORS config adds them, and a second

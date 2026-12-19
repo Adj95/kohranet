@@ -132,8 +132,8 @@ Answer the traveller's question using the road, rail and air desks (tools). Rule
 def _model(model=None):
     if model is not None:
         return model
-    from strands.models import BedrockModel
-    return BedrockModel(model_id=DEFAULT_MODEL_ID, region_name=DEFAULT_REGION, temperature=0.2)
+    from kohranet import llm  # Bedrock by default; Anthropic/OpenAI only while Bedrock is blocked
+    return llm.make_model()
 
 
 def _sector_tools(tools: dict, sector: str):
@@ -173,6 +173,9 @@ def generate_bulletin(snapshot: dict, model=None) -> dict:
     rules = A.rule_based_bulletin(snapshot)
     tools = make_tools(snapshot)
     out = {"issued_at": snapshot["issued_at"], "sectors": {}}
+    if model is None:
+        from kohranet import llm
+        out["model"] = llm.describe()
     for sector in SECTORS:
         adv = None
         try:

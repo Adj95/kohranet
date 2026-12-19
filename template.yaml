@@ -25,6 +25,11 @@ Parameters:
     AllowedValues: ["0", "1"]
     Description: 1 = agents write bulletin text with Bedrock; 0 = rule-based text only.
 
+  FallbackKeySecretName:
+    Type: String
+    Default: kohranet/llm-api-key
+    Description: Optional Secrets Manager secret with ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY or GROQ_API_KEY used only while Bedrock is unavailable. Create it yourself; the stack only reads it.
+
 Conditions:
   HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
   WithCloudFront: !Equals [!Ref UseCloudFront, "1"]
@@ -38,6 +43,7 @@ Globals:
       Variables:
         BUCKET: !Ref DataBucket
         TABLE: !Ref AlertsTable
+        KOHRANET_LLM_SECRET: !Ref FallbackKeySecretName
         KOHRANET_MODEL_ID: !Ref BedrockModelId
         KOHRANET_BEDROCK_REGION: !Ref AWS::Region
 
@@ -99,6 +105,9 @@ Resources:
             - Effect: Allow
               Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
               Resource: "*"
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${FallbackKeySecretName}-*"
       Events:
         Hourly:
           Type: ScheduleV2
@@ -125,6 +134,9 @@ Resources:
             - Effect: Allow
               Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
               Resource: "*"
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${FallbackKeySecretName}-*"
       FunctionUrlConfig:
         AuthType: NONE
         Cors:
