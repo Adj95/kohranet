@@ -2,6 +2,8 @@
 # Build and deploy KohraNet to your AWS account, then publish the map and demo replays.
 # Needs: AWS CLI v2 + credentials, AWS SAM CLI, Docker running, Python env with requirements-dev.txt.
 #   STACK=kohranet AWS_REGION=ap-south-1 ALERT_EMAIL=you@example.com USE_AGENTS=1 ./scripts/deploy.sh
+# New AWS accounts cannot create CloudFront distributions until AWS verifies them: set
+# USE_CLOUDFRONT=0 to serve the map from S3 static website hosting instead.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 STACK=${STACK:-kohranet}
@@ -10,7 +12,7 @@ USE_AGENTS=${USE_AGENTS:-1}
 
 [ -f models/meta.json ] || { echo "models/ missing: run scripts/train.py first"; exit 1; }
 
-PARAMS=("UseAgents=$USE_AGENTS")
+PARAMS=("UseAgents=$USE_AGENTS" "UseCloudFront=${USE_CLOUDFRONT:-1}")
 [ -n "${ALERT_EMAIL:-}" ] && PARAMS+=("AlertEmail=$ALERT_EMAIL")
 
 sam build
@@ -35,7 +37,7 @@ BUILD=$(mktemp -d)
 rsync -a --exclude replay frontend/ "$BUILD/"
 printf 'window.KOHRANET_API = "%s";\n' "$API" > "$BUILD/config.js"
 aws s3 sync "$BUILD" "s3://$FE/" --region "$REGION" --delete
-aws cloudfront create-invalidation --distribution-id "$DIST" --paths "/*" >/dev/null
+[ "$DIST" = "none" ] || aws cloudfront create-invalidation --distribution-id "$DIST" --paths "/*" >/dev/null
 
 # First live run now instead of waiting for the hourly schedule.
 RES=$(mktemp)

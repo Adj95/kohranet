@@ -14,6 +14,11 @@ Parameters:
     Type: String
     Default: ""
     Description: Optional email address to subscribe to RED fog alerts.
+  UseCloudFront:
+    Type: String
+    Default: "1"
+    AllowedValues: ["0", "1"]
+    Description: 1 = serve the map through CloudFront; 0 = S3 static website (for new accounts where CloudFront is not yet verified).
   UseAgents:
     Type: String
     Default: "1"
@@ -22,6 +27,8 @@ Parameters:
 
 Conditions:
   HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+  WithCloudFront: !Equals [!Ref UseCloudFront, "1"]
+  WithoutCloudFront: !Not [!Condition WithCloudFront]
 
 Globals:
   Function:
@@ -142,14 +149,30 @@ Resources:
   FrontendBucket:
     Type: AWS::S3::Bucket
     Properties:
-      PublicAccessBlockConfiguration:
-        BlockPublicAcls: true
-        BlockPublicPolicy: true
-        IgnorePublicAcls: true
-        RestrictPublicBuckets: true
+      PublicAccessBlockConfiguration: !If
+        - WithCloudFront
+        - {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+        - {BlockPublicAcls: true, BlockPublicPolicy: false, IgnorePublicAcls: true, RestrictPublicBuckets: false}
+      WebsiteConfiguration: !If
+        - WithCloudFront
+        - !Ref AWS::NoValue
+        - {IndexDocument: index.html}
+
+  FrontendWebsitePolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: WithoutCloudFront
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal: "*"
+            Action: s3:GetObject
+            Resource: !Sub "${FrontendBucket.Arn}/*"
 
   FrontendOAC:
     Type: AWS::CloudFront::OriginAccessControl
+    Condition: WithCloudFront
     Properties:
       OriginAccessControlConfig:
         Name: !Sub "${AWS::StackName}-frontend-oac"
@@ -159,6 +182,7 @@ Resources:
 
   FrontendDistribution:
     Type: AWS::CloudFront::Distribution
+    Condition: WithCloudFront
     Properties:
       DistributionConfig:
         Enabled: true
@@ -177,6 +201,7 @@ Resources:
 
   FrontendBucketPolicy:
     Type: AWS::S3::BucketPolicy
+    Condition: WithCloudFront
     Properties:
       Bucket: !Ref FrontendBucket
       PolicyDocument:
@@ -195,13 +220,13 @@ Outputs:
     Value: !GetAtt ApiFunctionUrl.FunctionUrl
   WebsiteUrl:
     Description: KohraNet map
-    Value: !Sub "https://${FrontendDistribution.DomainName}"
+    Value: !If [WithCloudFront, !Sub "https://${FrontendDistribution.DomainName}", !GetAtt FrontendBucket.WebsiteURL]
   DataBucketName:
     Value: !Ref DataBucket
   FrontendBucketName:
     Value: !Ref FrontendBucket
   DistributionId:
-    Value: !Ref FrontendDistribution
+    Value: !If [WithCloudFront, !Ref FrontendDistribution, "none"]
   NowcastFunctionName:
     Value: !Ref NowcastFunction
   AlertTopicArn:
