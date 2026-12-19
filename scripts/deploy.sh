@@ -10,10 +10,13 @@ USE_AGENTS=${USE_AGENTS:-1}
 
 [ -f models/meta.json ] || { echo "models/ missing: run scripts/train.py first"; exit 1; }
 
+PARAMS=("UseAgents=$USE_AGENTS")
+[ -n "${ALERT_EMAIL:-}" ] && PARAMS+=("AlertEmail=$ALERT_EMAIL")
+
 sam build
 sam deploy --stack-name "$STACK" --region "$REGION" --resolve-s3 --resolve-image-repos \
   --capabilities CAPABILITY_IAM --no-confirm-changeset --no-fail-on-empty-changeset \
-  --parameter-overrides "AlertEmail=${ALERT_EMAIL:-}" "UseAgents=$USE_AGENTS"
+  --parameter-overrides "${PARAMS[@]}"
 
 out() { aws cloudformation describe-stacks --stack-name "$STACK" --region "$REGION" \
           --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
