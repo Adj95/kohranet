@@ -63,3 +63,5 @@ footer { color: var(--muted); font-size: 11px; margin-top: auto; }
 .leaflet-popup-content table td { padding: 1px 6px 1px 0; }
 @media (max-width: 900px) { main { grid-template-columns: 1fr; grid-template-rows: 55vh auto; height: auto; } #map { height: 55vh; } }
 #legend b { font-weight: 400; }
+#issued.stale { color: #f08c2e; }
+#askForm button:disabled { opacity: .6; cursor: progress; }

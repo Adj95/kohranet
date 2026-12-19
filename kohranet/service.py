@@ -193,7 +193,43 @@ def _route(event: dict) -> tuple[str, dict]:
     return f"{method} {path}", {}
 
 
+ASK_DEADLINE_S = float(os.environ.get("KOHRANET_ASK_DEADLINE_S", "75"))
+
+
+def _json_body(event: dict) -> dict:
+    raw = event.get("body") or "{}"
+    if event.get("isBase64Encoded"):
+        import base64
+        raw = base64.b64decode(raw).decode("utf-8", "replace")
+    try:
+        body = json.loads(raw)
+    except (json.JSONDecodeError, TypeError):
+        raise ValueError("body must be JSON")
+    if not isinstance(body, dict):
+        raise ValueError("body must be a JSON object")
+    return body
+
+
+def _ask_with_deadline(snap: dict, q: str) -> str:
+    """Fog Desk answer, or TimeoutError if the model provider is too slow (rate limits, hangs)."""
+    import concurrent.futures as cf
+    from kohranet.agents import fog_desk
+    pool = cf.ThreadPoolExecutor(max_workers=1)
+    try:
+        return str(pool.submit(lambda: fog_desk(snap)(q)).result(timeout=ASK_DEADLINE_S))
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
 def handle_api(event: dict, bucket: str, table: str | None = None) -> dict:
+    try:
+        return _handle_api(event, bucket, table)
+    except Exception:  # noqa: BLE001 - never return a bare Lambda error to the browser
+        log.exception("api error")
+        return _resp(500, {"error": "internal error"})
+
+
+def _handle_api(event: dict, bucket: str, table: str | None = None) -> dict:
     route, path_params = _route(event)
     params = event.get("queryStringParameters") or {}
     if route.startswith("OPTIONS "):
@@ -215,21 +251,24 @@ def handle_api(event: dict, bucket: str, table: str | None = None) -> dict:
                 KeyConditionExpression=Key("pk").eq(path_params["id"]), ScanIndexForward=False, Limit=48)
             return _resp(200, {"items": res.get("Items", [])})
         if route == "POST /ask":
-            body = json.loads(event.get("body") or "{}")
-            q = (body.get("question") or "").strip()
+            try:
+                body = _json_body(event)
+            except ValueError as e:
+                return _resp(400, {"error": str(e)})
+            q = body.get("question")
+            q = q.strip() if isinstance(q, str) else ""
             if not q or len(q) > 500:
                 return _resp(400, {"error": "question must be 1-500 characters"})
             snap_key = _replay_key(body["replay"], body["t"]) if body.get("replay") else "snapshots/latest.json"
             snap = get_json(bucket, snap_key)
             if not snap:
                 return _resp(404, {"error": "no snapshot"})
-            from kohranet.agents import fog_desk
             try:
-                answer = str(fog_desk(snap)(q))
-            except Exception as e:  # Bedrock unavailable (access, quota, throttling)
-                log.warning("fog desk failed: %s", e)
-                return _resp(503, {"error": "The Fog Desk is unavailable right now."})
+                answer = _ask_with_deadline(snap, q)
+            except Exception as e:  # provider unavailable, rate-limited or too slow
+                log.warning("fog desk failed: %s: %s", type(e).__name__, e)
+                return _resp(503, {"error": "The Fog Desk is busy or unavailable right now. Please try again shortly."})
             return _resp(200, {"answer": answer, "issued_at": snap["issued_at"]})
         return _resp(404, {"error": f"unknown route {route}"})
     except KeyError as e:
-        return _resp(400, {"error": f"missing parameter {e}"})
+        return _resp(400, {"error": "invalid replay or time" if "replay/t" in str(e) else f"missing parameter {e}"})

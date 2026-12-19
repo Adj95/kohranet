@@ -65,11 +65,11 @@
           <input id="question" maxlength="500" placeholder="e.g. Can I drive Delhi to Agra at 5 AM?  /  क्या कल सुबह लखनऊ की फ्लाइट लेट होगी?">
           <button type="submit">Ask</button>
         </form>
-        <div id="answer"></div>
+        <div id="answer" aria-live="polite"></div>
       </section>
       <footer>
         Forecasts from a LightGBM model trained on 10 winters of airport METARs
-        (NOAA Global Hourly on AWS Open Data). Advisories written by Strands agents on Amazon Bedrock;
+        (NOAA Global Hourly on AWS Open Data). Advisories written by Strands agents (Amazon Bedrock by default) <span id="aiModel"></span>;
         alert levels are set by the model, never by the AI. Not an official IMD forecast.
       </footer>
     </aside>

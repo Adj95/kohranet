@@ -8,10 +8,14 @@
   const T = {
     en: { RED: "Dense fog likely", ORANGE: "Dense fog possible", YELLOW: "Fog likely", GREEN: "Clear", UNKNOWN: "No data",
           issued: "Forecast issued", near: "worst near", noLive: "Live feed appears here once the AWS stack is deployed. Try Replay.",
-          verifyTitle: "Forecast vs what actually happened", fc: "Forecast", obs: "Observed", noApi: "The Fog Desk needs the deployed API." },
+          verifyTitle: "Forecast vs what actually happened", fc: "Forecast", obs: "Observed", noApi: "The Fog Desk needs the deployed API.",
+          stale: "Live data is delayed: last update", deskBusy: "The Fog Desk is busy right now. Please try again in a minute.",
+          deskDown: "Sorry, the Fog Desk is unavailable right now.", aiBy: "current model" },
     hi: { RED: "घना कोहरा संभावित", ORANGE: "घने कोहरे की आशंका", YELLOW: "कोहरा संभावित", GREEN: "साफ़", UNKNOWN: "डेटा नहीं",
           issued: "पूर्वानुमान जारी", near: "सबसे ज़्यादा", noLive: "AWS पर डिप्लॉय होने के बाद लाइव डेटा यहाँ दिखेगा। Replay आज़माएँ।",
-          verifyTitle: "पूर्वानुमान बनाम असल में क्या हुआ", fc: "पूर्वानुमान", obs: "दर्ज", noApi: "Fog Desk के लिए डिप्लॉय किया गया API चाहिए।" },
+          verifyTitle: "पूर्वानुमान बनाम असल में क्या हुआ", fc: "पूर्वानुमान", obs: "दर्ज", noApi: "Fog Desk के लिए डिप्लॉय किया गया API चाहिए।",
+          stale: "लाइव डेटा में देरी: आख़िरी अपडेट", deskBusy: "Fog Desk अभी व्यस्त है। एक मिनट बाद फिर कोशिश करें।",
+          deskDown: "माफ़ कीजिए, Fog Desk अभी उपलब्ध नहीं है।", aiBy: "मौजूदा मॉडल" },
   };
   // Rule-based Hindi advice, used when the agent has not written text.
   const HI_ACTIONS = {
@@ -107,7 +111,12 @@
   // ------------------------------------------------------------- side panel
   function drawPanel() {
     const s = state.snap;
-    $("#issued").textContent = s ? `${t("issued")}: ${ist(s.issued_at)}` : t("noLive");
+    const ageH = s ? (Date.now() - new Date(s.issued_at).getTime()) / 3.6e6 : 0;
+    const stale = s && state.mode === "live" && ageH > 3;
+    $("#issued").textContent = s ? (stale ? `⚠ ${t("stale")} ${ist(s.issued_at)}` : `${t("issued")}: ${ist(s.issued_at)}`) : t("noLive");
+    $("#issued").classList.toggle("stale", !!stale);
+    const mdl = state.bulletin?.model;
+    $("#aiModel").textContent = mdl ? `(${t("aiBy")}: ${mdl.split(":").slice(1).join(":")})` : "";
     document.querySelectorAll("#legend b[data-k]").forEach((b) => { b.textContent = t(b.dataset.k); });
     const sec = state.bulletin?.sectors?.[state.tab];
     const box = $("#bulletin"); box.innerHTML = "";
@@ -210,18 +219,27 @@
       state.frame++; $("#slider").value = state.frame; await loadFrame();
     }, 1200);
   });
+  // Minimal, safe rendering of the agent's Markdown: escape first, then **bold** and "- " / "* " bullets.
+  const mdLite = (txt) => esc(txt).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^\s*[-*] /gm, "• ");
   $("#askForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const q = $("#question").value.trim(); if (!q) return;
+    const btn = $("#askForm button");
+    const q = $("#question").value.trim(); if (!q) { $("#question").focus(); return; }
     const out = $("#answer");
     if (!API) { out.textContent = t("noApi"); return; }
-    out.textContent = "…";
+    if (btn.disabled) return;  // one question at a time
+    btn.disabled = true; out.textContent = "…";
     const body = { question: q };
     if (state.mode === "replay") Object.assign(body, { replay: state.event.id, t: state.event.frames[state.frame] });
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 90000);
     try {
-      const r = await getJSON(`${API}/ask`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      out.textContent = r.answer;
-    } catch (err) { out.textContent = "Sorry, the Fog Desk is unavailable right now."; }
+      const r = await fetch(`${API}/ask`, { method: "POST", headers: { "content-type": "application/json" },
+                                            body: JSON.stringify(body), signal: ctl.signal });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok && data.answer) out.innerHTML = mdLite(data.answer);
+      else out.textContent = r.status === 503 || r.status === 429 ? t("deskBusy") : (data.error || t("deskDown"));
+    } catch (err) { out.textContent = err.name === "AbortError" ? t("deskBusy") : t("deskDown"); }
+    finally { clearTimeout(timer); btn.disabled = false; }
   });
 
   window.kohranet = { state, render };  // for debugging and tests
