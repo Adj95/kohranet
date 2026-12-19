@@ -214,9 +214,20 @@ def _ask_with_deadline(snap: dict, q: str) -> str:
     """Fog Desk answer, or TimeoutError if the model provider is too slow (rate limits, hangs)."""
     import concurrent.futures as cf
     from kohranet.agents import fog_desk
+    from kohranet import llm
+
+    def run():
+        for attempt in range(3):
+            try:
+                return str(fog_desk(snap)(q))
+            except Exception as e:  # noqa: BLE001
+                if attempt < 2 and llm.is_quota_error(e) and llm.note_quota_error(e):
+                    continue  # this model is out of quota: retry on the next one
+                raise
+
     pool = cf.ThreadPoolExecutor(max_workers=1)
     try:
-        return str(pool.submit(lambda: fog_desk(snap)(q)).result(timeout=ASK_DEADLINE_S))
+        return pool.submit(run).result(timeout=ASK_DEADLINE_S)
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
 

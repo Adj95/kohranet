@@ -23,7 +23,11 @@ BEDROCK_MODEL_ID = os.environ.get("KOHRANET_MODEL_ID", "global.amazon.nova-2-lit
 BEDROCK_REGION = os.environ.get("KOHRANET_BEDROCK_REGION", os.environ.get("AWS_REGION", "ap-south-1"))
 ANTHROPIC_MODEL_ID = os.environ.get("KOHRANET_ANTHROPIC_MODEL", "claude-opus-5-5")
 OPENAI_MODEL_ID = os.environ.get("KOHRANET_OPENAI_MODEL", "gpt-5-mini")
-GEMINI_MODEL_ID = os.environ.get("KOHRANET_GEMINI_MODEL", "gemini-3.5-flash-lite")
+# Several Gemini models, each with its own free-tier quota: when one hits its daily limit the
+# agents move to the next one (and come back once the cool-down passes).
+GEMINI_MODELS = [m.strip() for m in os.environ.get(
+    "KOHRANET_GEMINI_MODELS", "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3-flash-preview").split(",") if m.strip()]
+GEMINI_MODEL_ID = GEMINI_MODELS[0]
 GROQ_MODEL_ID = os.environ.get("KOHRANET_GROQ_MODEL", "llama-3.3-70b-versatile")
 # Fallback order when Bedrock is blocked: (provider, key name).
 FALLBACKS = (("anthropic", "ANTHROPIC_API_KEY"), ("openai", "OPENAI_API_KEY"),
@@ -36,7 +40,31 @@ RECHECK_SECONDS = int(os.environ.get("KOHRANET_BEDROCK_RECHECK_S", "300"))
 _BLOCKED_CODES = {"AccessDeniedException", "ValidationException", "ResourceNotFoundException",
                   "ServiceQuotaExceededException", "UnrecognizedClientException"}
 
-_state: dict = {"bedrock_ok": None, "checked_at": 0.0, "keys": None}
+_state: dict = {"bedrock_ok": None, "checked_at": 0.0, "keys": None, "exhausted": {}, "last_model": None}
+
+
+def _gemini_model() -> str:
+    now = time.time()
+    for m in GEMINI_MODELS:
+        if _state["exhausted"].get(m, 0) <= now:
+            return m
+    return min(GEMINI_MODELS, key=lambda m: _state["exhausted"].get(m, 0))  # all cooling down: least bad
+
+
+def is_quota_error(e: BaseException) -> bool:
+    msg = f"{type(e).__name__} {e}".lower()
+    return any(k in msg for k in ("resource_exhausted", "quota", "throttl", "rate limit", "429"))
+
+
+def note_quota_error(e: BaseException) -> bool:
+    """Mark the model that just failed as cooling down. True if another model is available to retry on."""
+    m = _state.get("last_model")
+    if not m or m not in GEMINI_MODELS:
+        return False
+    daily = "per day" in str(e).lower() or "perday" in str(e).lower()
+    _state["exhausted"][m] = time.time() + (3 * 3600 if daily else 90)
+    log.warning("gemini model %s %s; cooling down", m, "hit its daily quota" if daily else "is rate-limited")
+    return _gemini_model() != m
 
 
 def _bedrock_usable() -> bool:
@@ -117,8 +145,9 @@ def make_model():
         return OpenAIModel(client_args={"api_key": _fallback_keys()["OPENAI_API_KEY"]}, model_id=OPENAI_MODEL_ID)
     if p == "gemini":
         from strands.models.gemini import GeminiModel
+        _state["last_model"] = _gemini_model()
         return GeminiModel(client_args={"api_key": _fallback_keys()["GEMINI_API_KEY"], "http_options": {"timeout": 60000}},
-                           model_id=GEMINI_MODEL_ID,
+                           model_id=_state["last_model"],
                            params={"temperature": 0.2})
     if p == "groq":  # OpenAI-compatible endpoint
         from strands.models.openai import OpenAIModel
@@ -132,4 +161,4 @@ def make_model():
 def describe() -> str:
     p = provider()
     return {"anthropic": f"anthropic:{ANTHROPIC_MODEL_ID}", "openai": f"openai:{OPENAI_MODEL_ID}",
-            "gemini": f"gemini:{GEMINI_MODEL_ID}", "groq": f"groq:{GROQ_MODEL_ID}"}.get(p, f"bedrock:{BEDROCK_MODEL_ID}")
+            "gemini": f"gemini:{_gemini_model()}", "groq": f"groq:{GROQ_MODEL_ID}"}.get(p, f"bedrock:{BEDROCK_MODEL_ID}")

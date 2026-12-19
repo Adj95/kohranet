@@ -6,7 +6,7 @@ from kohranet import llm
 
 @pytest.fixture(autouse=True)
 def fresh(monkeypatch):
-    llm._state.update(bedrock_ok=None, checked_at=0.0, keys=None)
+    llm._state.update(bedrock_ok=None, checked_at=0.0, keys=None, exhausted={}, last_model=None)
     for k in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "KOHRANET_PROVIDER"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setattr(llm, "SECRET_NAME", "")
@@ -81,3 +81,20 @@ def test_plain_text_secret_guesses_provider():
     assert llm._guess_key_name("AIzaXYZ") == "GEMINI_API_KEY"
     assert llm._guess_key_name("gsk_abc") == "GROQ_API_KEY"
     assert llm._guess_key_name("sk-ant-1") == "ANTHROPIC_API_KEY"
+
+
+def test_gemini_rotates_on_daily_quota(monkeypatch):
+    monkeypatch.setattr(llm, "_bedrock_usable", lambda: False)
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    first = llm.make_model().config["model_id"]
+    assert first == llm.GEMINI_MODELS[0]
+    err = RuntimeError("429 RESOURCE_EXHAUSTED: Generate content requests per day limit exceeded on Free Tier")
+    assert llm.is_quota_error(err) and llm.note_quota_error(err)
+    assert llm.make_model().config["model_id"] == llm.GEMINI_MODELS[1]
+    assert llm.describe() == f"gemini:{llm.GEMINI_MODELS[1]}"
+    llm._state["exhausted"][first] = 0  # cool-down over: back to the first model
+    assert llm.make_model().config["model_id"] == first
+
+
+def test_non_quota_error_is_not_retried():
+    assert not llm.is_quota_error(ValueError("bad schema"))

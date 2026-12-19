@@ -173,18 +173,27 @@ def generate_bulletin(snapshot: dict, model=None) -> dict:
     rules = A.rule_based_bulletin(snapshot)
     tools = make_tools(snapshot)
     out = {"issued_at": snapshot["issued_at"], "sectors": {}}
-    if model is None:
+    if model is None:  # name the model that actually wrote the text (after any quota fallback)
         from kohranet import llm
         out["model"] = llm.describe()
     for sector in SECTORS:
         adv = None
-        try:
-            agent = specialist(snapshot, sector, model=model, tools=tools)
-            res = agent(f"Write the current {sector} fog advisory.", structured_output_model=SectorAdvisory)
-            adv = res.structured_output
-        except Exception as e:  # noqa: BLE001 - any model/service failure must not block alerts
-            log.exception("agent failed for %s: %s", sector, e)
+        for attempt in range(3):
+            try:
+                agent = specialist(snapshot, sector, model=model, tools=tools)
+                res = agent(f"Write the current {sector} fog advisory.", structured_output_model=SectorAdvisory)
+                adv = res.structured_output
+                break
+            except Exception as e:  # noqa: BLE001 - any model/service failure must not block alerts
+                from kohranet import llm
+                if model is None and llm.is_quota_error(e) and llm.note_quota_error(e):
+                    continue  # retry on the next model
+                log.exception("agent failed for %s: %s", sector, e)
+                break
         out["sectors"][sector] = merge_advisory(rules, sector, adv)
+    if model is None:
+        from kohranet import llm
+        out["model"] = llm.describe()
     return out
 
 
