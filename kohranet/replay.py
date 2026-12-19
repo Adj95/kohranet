@@ -67,3 +67,25 @@ def build_replay(hourly: pd.DataFrame, models, start, end, outdir: pathlib.Path,
     meta = {"id": event_id, "title": title, "frames": frames}
     (outdir / "index.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
     return meta
+
+
+def score_event(outdir: pathlib.Path, frames: list[str]) -> dict:
+    """Honest per-event scores from the stored frames, per horizon: hits, misses, false alarms, CSI,
+    and fog onsets (airport clear at issue time, foggy at valid time) caught."""
+    out = {}
+    for hk in ("h1", "h3", "h6"):
+        hit = miss = fa = cn = onset = onset_hit = 0
+        for t in frames:
+            snap = json.loads((outdir / f"{t}.json").read_text())
+            for st in snap["stations"]:
+                f = st["forecast"][hk]
+                if f.get("observed_vis_m") is None:
+                    continue
+                fc, ob = bool(f["is_fog"]), f["observed_vis_m"] < 1000
+                hit += fc and ob; miss += ob and not fc; fa += fc and not ob; cn += not fc and not ob
+                if ob and st.get("obs_vis_m") is not None and st["obs_vis_m"] >= 1000:
+                    onset += 1; onset_hit += fc
+        out[hk] = {"hits": hit, "misses": miss, "false_alarms": fa, "correct_clear": cn,
+                   "csi": round(hit / (hit + miss + fa), 2) if hit + miss + fa else None,
+                   "onsets": onset, "onsets_caught": onset_hit}
+    return out

@@ -65,3 +65,5 @@ footer { color: var(--muted); font-size: 11px; margin-top: auto; }
 #legend b { font-weight: 400; }
 #issued.stale { color: #f08c2e; }
 #askForm button:disabled { opacity: .6; cursor: progress; }
+#replaybar { flex-wrap: wrap; }
+#eventScore { color: var(--muted); font-size: 12px; }

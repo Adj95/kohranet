@@ -10,12 +10,14 @@
           issued: "Forecast issued", near: "worst near", noLive: "Live feed appears here once the AWS stack is deployed. Try Replay.",
           verifyTitle: "Forecast vs what actually happened", fc: "Forecast", obs: "Observed", noApi: "The Fog Desk needs the deployed API.",
           stale: "Live data is delayed: last update", deskBusy: "The Fog Desk is busy right now. Please try again in a minute.",
-          deskDown: "Sorry, the Fog Desk is unavailable right now.", aiBy: "current model" },
+          deskDown: "Sorry, the Fog Desk is unavailable right now.",
+          score: (h, x) => `Whole night at +${h} h: caught ${x.onsets_caught} of ${x.onsets} fog onsets · ${x.hits} hits · ${x.misses} misses · ${x.false_alarms} false alarms`, aiBy: "current model" },
     hi: { RED: "घना कोहरा संभावित", ORANGE: "घने कोहरे की आशंका", YELLOW: "कोहरा संभावित", GREEN: "साफ़", UNKNOWN: "डेटा नहीं",
           issued: "पूर्वानुमान जारी", near: "सबसे ज़्यादा", noLive: "AWS पर डिप्लॉय होने के बाद लाइव डेटा यहाँ दिखेगा। Replay आज़माएँ।",
           verifyTitle: "पूर्वानुमान बनाम असल में क्या हुआ", fc: "पूर्वानुमान", obs: "दर्ज", noApi: "Fog Desk के लिए डिप्लॉय किया गया API चाहिए।",
           stale: "लाइव डेटा में देरी: आख़िरी अपडेट", deskBusy: "Fog Desk अभी व्यस्त है। एक मिनट बाद फिर कोशिश करें।",
-          deskDown: "माफ़ कीजिए, Fog Desk अभी उपलब्ध नहीं है।", aiBy: "मौजूदा मॉडल" },
+          deskDown: "माफ़ कीजिए, Fog Desk अभी उपलब्ध नहीं है।",
+          score: (h, x) => `पूरी रात, +${h} घंटे: ${x.onsets} में से ${x.onsets_caught} बार कोहरा बनने से पहले पकड़ा · ${x.hits} सही · ${x.misses} चूके · ${x.false_alarms} झूठे अलार्म`, aiBy: "मौजूदा मॉडल" },
   };
   // Rule-based Hindi advice, used when the agent has not written text.
   const HI_ACTIONS = {
@@ -144,7 +146,14 @@
     const c = s[sector === "road" ? "roads" : "rail"][id]; if (c?.path) map.fitBounds(c.path, { padding: [40, 40] });
   }
 
+  function drawScore() {
+    const el = $("#eventScore"); if (!el) return;
+    const sc = state.mode === "replay" && state.event?.score?.["h" + state.h];
+    el.textContent = sc ? T[state.lang].score(state.h, sc) : "";
+  }
+
   function drawVerify() {
+    drawScore();
     const v = $("#verify");
     if (state.mode !== "replay" || !state.snap) { v.hidden = true; return; }
     const hk = "h" + state.h; let rows = "", n = 0, ok = 0;
