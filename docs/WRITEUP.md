@@ -1,5 +1,7 @@
 # KohraNet: a fog nowcast for North India, built on AWS
 
+**Live map:** http://kohranet-frontendbucket-ukyh2p77ij9t.s3-website.ap-south-1.amazonaws.com (updates every hour; try "Replay a fog night" for the 16-17 Jan 2024 event)
+
 ## The problem
 Every winter, dense fog (*kohra*) covers the Indo-Gangetic Plain, home to hundreds of millions of people from Punjab to West Bengal. Highways, trains and airports slow down or stop. MoRTH data shows **5,740 people died in fog-related road crashes in India from 2014 to 2021**. Official warnings come as district bulletins, and they rarely answer the question a traveller actually has: *will my route be foggy in the next few hours?* The most dangerous hours are the ones when fog forms, when the air is still clear at departure.
 
@@ -35,18 +37,18 @@ On 16 Jan 2024 at 2:30 PM, six airports had clear air. KohraNet flagged all six 
 - **AWS Open Data (S3):** 10 winters of NOAA Global Hourly airport observations, the training data.
 - **AWS Lambda (container images):** the hourly nowcast job and the API.
 - **Amazon EventBridge Scheduler:** runs the nowcast every hour.
-- **Amazon Bedrock (Nova 2 Lite) + Strands Agents:** road, rail and air desk agents read the forecast through tools and write the bilingual advisories. A Fog Desk orchestrator agent calls the desks as tools to answer traveller questions.
+- **Amazon Bedrock (Nova 2 Lite) + Strands Agents:** road, rail and air desk agents read the forecast through tools and write the bilingual advisories. A Fog Desk orchestrator agent calls the desks as tools to answer traveller questions. If Bedrock is unavailable, the same agents switch to a fallback model (key in AWS Secrets Manager) and move back to Bedrock automatically within 5 minutes.
 - **Amazon S3:** forecast snapshots, bulletins, replays and a raw-METAR data lake for retraining.
 - **Amazon DynamoDB:** alert history per route and airport.
 - **Amazon SNS:** RED-alert notifications.
-- **Amazon CloudFront:** serves the map dashboard.
+- **Amazon S3 static website hosting:** serves the map dashboard. CloudFront is in the template too (`UseCloudFront=1`); it is switched off only while AWS finishes verifying our new account.
 - **AWS SAM:** the whole stack is one template.
 
 ## Built to be trusted
-- **The AI never sets the alert level.** Levels come from the model's probabilities; agents only write the words. If Bedrock fails, rule-based text is published instead, so a model failure can't hide an alert.
+- **The AI never sets the alert level.** Levels come from the model's probabilities; agents only write the words. If every model fails, rule-based text is published instead, so a model failure can't hide an alert.
 - **No look-ahead and no leakage.** Features at time *t* use only data up to *t* (tested), and the data is split by winter.
 - **Live matches training.** A test runs the same hour through the live METAR path and the training path and checks that the forecasts agree. This test caught a real mismatch during the build, and it was fixed.
-- 48 automated tests cover the parser, features, model, map, agents (the real Strands loop with a scripted model) and the AWS pipeline (with moto).
+- 68 automated tests cover the parser, features, model, map, agents (the real Strands loop with a scripted model) the AWS pipeline (with moto), model-provider fallback and bad API input.
 
 ## What's next
 Add IMD and INSAT satellite fog products as inputs, add more airfields and highway weather stations, and push alerts to highway authorities' variable message signs.
