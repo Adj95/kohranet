@@ -2,6 +2,8 @@
 
 **KohraNet forecasts fog 1 to 6 hours ahead across the Indo-Gangetic Plain, from Amritsar to Kolkata. It turns the forecast into road, rail and airport advisories in English and Hindi.**
 
+**Live map:** http://kohranet-frontendbucket-ukyh2p77ij9t.s3-website.ap-south-1.amazonaws.com (updates hourly; choose "Replay a fog night" for 16-17 Jan 2024)
+
 Every winter, dense fog (*kohra*) settles over the plains of North India and shuts down highways, trains and airports. India's Ministry of Road Transport and Highways recorded **5,740 deaths in fog-related road crashes from 2014 to 2021** ([MoRTH data, via The Tribune](https://www.tribuneindia.com/news/punjab/14-lives-lost-daily-in-fog-related-mishaps-467422)). The hours that matter most are when fog *forms*: a driver who leaves Delhi at 11 PM in clear air can hit near-zero visibility near Agra at 2 AM.
 
 KohraNet is a machine-learning nowcast trained on 10 winters of real airport visibility records. Every hour it:
@@ -52,7 +54,8 @@ flowchart LR
     S --> L2[Lambda: API<br/>Function URL]
     D --> L2
     L2 -->|Fog Desk agent| BR
-    CF[CloudFront + S3<br/>map dashboard] --> L2
+    CF[S3 website, or CloudFront<br/>map dashboard] --> L2
+    L1 -.->|fallback key<br/>Secrets Manager| FB[Backup LLM<br/>only if Bedrock blocked]
   end
   A -->|train offline| M[models/]
   M --> L1
@@ -68,20 +71,23 @@ flowchart LR
 | Alert levels | RED, ORANGE, YELLOW or GREEN, computed **deterministically** from the model's probabilities | [`kohranet/advisory.py`](kohranet/advisory.py) |
 | Agents | Road, rail and air desks (Strands Agents + Bedrock) read the forecast through tools and write the advisory text. A *Fog Desk* orchestrator answers traveller questions by calling the desks as tools | [`kohranet/agents.py`](kohranet/agents.py) |
 | Service | Hourly job, API, S3/DynamoDB/SNS writes, alert de-duplication | [`kohranet/service.py`](kohranet/service.py) |
-| Infra | SAM template: 2 container Lambdas, EventBridge Scheduler, S3, DynamoDB, SNS, CloudFront | [`template.yaml`](template.yaml) |
+| Model provider | Amazon Bedrock by default. If Bedrock refuses calls for the whole account, the agents switch to a backup model whose key is in Secrets Manager (Anthropic, OpenAI, Gemini or Groq), and Bedrock is re-checked every 5 minutes | [`kohranet/llm.py`](kohranet/llm.py) |
+| Infra | SAM template: 2 container Lambdas, EventBridge Scheduler, S3, DynamoDB, SNS, CloudFront (optional) | [`template.yaml`](template.yaml) |
 | Dashboard | Leaflet map, horizon toggle, EN/हिंदी, replay with forecast-vs-observed check, chat | [`frontend/`](frontend/) |
 
-**AI safety by design:** the language model never decides an alert level. Agents only write wording around levels the model set. Their output is merged onto the rule-based bulletin by id: unknown ids are dropped, and if Bedrock fails, the rule-based text is published instead. A model failure can make the wording plainer, but it can never change or hide an alert.
+**AI safety by design:** the language model never decides an alert level. Agents only write wording around levels the model set. Their output is merged onto the rule-based bulletin by id: unknown ids are dropped, and if every model fails, the rule-based text is published instead. A model failure can make the wording plainer, but it can never change or hide an alert.
 
 ## How it was validated
 
-`pytest` runs 48 tests, including:
+`pytest` runs 68 tests, including:
 
 - **No look-ahead:** changing any data after time *t* leaves every feature at *t* unchanged.
 - **Splits by winter**, never by random row, so the test winters are fully unseen.
 - **Train/serve parity:** the same hour run through the live METAR path and the training ISD path gives the same forecast. This test caught a real mismatch (SYNOP-only hours in training that never appear live), which was fixed by training on METARs only.
 - **Parser accuracy** against NOAA's own decoded values for thousands of real reports.
 - **The real Strands agent loop**, with a scripted model, including tool calls, structured output, dropping invented ids and falling back when Bedrock fails.
+- **Bad input to the public API** (non-JSON bodies, wrong types, path tricks) returns clean 4xx errors, and a slow model returns 503 instead of hanging.
+- **Model-provider fallback**: Bedrock first, backup only when Bedrock is blocked, and the right provider for each key.
 - **The AWS pipeline end to end** with `moto`: S3 writes, DynamoDB history, a single SNS alert when a route turns RED and no repeat alert next hour, and the API routes.
 
 ## Run it
@@ -92,7 +98,7 @@ python -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.
 python scripts/build_hourly.py        # parse + data-density report
 python scripts/build_features.py      # features + sanity checks
 python scripts/train.py               # train, evaluate on test winters, save models/
-python -m pytest -q                   # 48 tests
+python -m pytest -q                   # 68 tests
 python scripts/build_replays.py && cp -r data/replay frontend/replay
 cd frontend && python -m http.server 8000   # open http://localhost:8000, choose "Replay a fog night"
 ```
@@ -105,6 +111,8 @@ ALERT_EMAIL=you@example.com ./scripts/deploy.sh
 
 This builds the Lambda image, deploys the stack, uploads the replays and the dashboard, and runs the first live nowcast. Bedrock uses the `global.amazon.nova-2-lite-v1:0` inference profile; open Nova 2 Lite once in the Bedrock console playground to confirm your account can use it. Set `USE_AGENTS=0` to run without Bedrock.
 
+New AWS accounts may be blocked from CloudFront and Bedrock until AWS verifies them. In that case deploy with `USE_CLOUDFRONT=0` (the map is served from S3 website hosting), and optionally store a backup model key as a Secrets Manager secret named `kohranet/llm-api-key`, for example `{"GEMINI_API_KEY": "..."}`. The agents use it only while Bedrock is unavailable.
+
 ## Limits, stated plainly
 
 - Airports are the only ground truth, so the map between them is interpolated. Cells more than 250 km from an airport are left blank.
@@ -116,6 +124,6 @@ This builds the Lambda image, deploys the stack, uploads the replays and the das
 
 - Training data: NOAA Global Hourly / Integrated Surface Database, [AWS Open Data registry](https://registry.opendata.aws/noaa-isd/) (`s3://noaa-global-hourly-pds`), public domain.
 - Live data: NOAA Aviation Weather Center [Data API](https://aviationweather.gov/data/api/).
-- Map outlines: [Natural Earth](https://www.naturalearthdata.com/) (public domain). Basemap tiles © OpenStreetMap contributors © CARTO. Leaflet (BSD-2).
+- Map outlines: [Natural Earth](https://www.naturalearthdata.com/) (public domain). Basemap tiles © Esri (World Dark Gray Base). Leaflet (BSD-2).
 
 Built for AWS Winter Hacks 2026.
