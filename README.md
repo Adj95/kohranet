@@ -11,7 +11,7 @@ KohraNet is a machine-learning nowcast trained on 10 winters of real airport vis
 1. pulls the latest airport weather reports (METARs) for 15 airports across the plains,
 2. predicts visibility and the chance of fog (< 1 km) and dense fog (< 200 m) for the next 1, 3 and 6 hours,
 3. spreads those forecasts into a regional fog map and scores 5 highways and 4 rail lines along their whole length,
-4. has **Strands agents on Amazon Bedrock** write bilingual advisories for each sector, and
+4. has **Strands agents (built for Amazon Bedrock; a backup model runs them while our new AWS account is verified)** write bilingual advisories for each sector, and
 5. publishes the map and sends an alert when a route newly turns RED.
 
 ![KohraNet replay of 17 Jan 2024, 3:30 AM IST](docs/img/dashboard_replay.png)
@@ -79,7 +79,7 @@ flowchart LR
 
 ## How it was validated
 
-`pytest` runs 68 tests, including:
+`pytest` runs 76 tests, including:
 
 - **No look-ahead:** changing any data after time *t* leaves every feature at *t* unchanged.
 - **Splits by winter**, never by random row, so the test winters are fully unseen.
@@ -98,7 +98,7 @@ python -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.
 python scripts/build_hourly.py        # parse + data-density report
 python scripts/build_features.py      # features + sanity checks
 python scripts/train.py               # train, evaluate on test winters, save models/
-python -m pytest -q                   # 68 tests
+python -m pytest -q                   # 76 tests
 python scripts/build_replays.py && cp -r data/replay frontend/replay
 cd frontend && python -m http.server 8000   # open http://localhost:8000, choose "Replay a fog night"
 ```
