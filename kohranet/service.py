@@ -109,6 +109,26 @@ def write_alert_history(table_name: str, bulletin: dict):
                 bw.put_item(Item=json.loads(json.dumps(item), parse_float=Decimal))
 
 
+BULLETIN_DEADLINE_S = float(os.environ.get("KOHRANET_BULLETIN_DEADLINE_S", "180"))
+
+
+def _bulletin_with_deadline(snap: dict, deadline_s: float) -> dict | None:
+    """Agent bulletin, or None if the model provider is too slow or fails (rule text stays)."""
+    import concurrent.futures as cf
+    from kohranet.agents import generate_bulletin
+    pool = cf.ThreadPoolExecutor(max_workers=1)
+    fut = pool.submit(generate_bulletin, snap)
+    try:
+        return fut.result(timeout=deadline_s)
+    except cf.TimeoutError:
+        log.warning("agent bulletin exceeded %.0f s; keeping rule-based text", deadline_s)
+    except Exception as e:  # noqa: BLE001
+        log.exception("agent bulletin failed: %s", e)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+    return None
+
+
 def run_nowcast(bucket: str, table: str | None = None, topic_arn: str | None = None,
                 records: list[dict] | None = None, use_agents: bool = True, now: pd.Timestamp | None = None) -> dict:
     """One hourly cycle. `records` lets tests inject METAR records instead of calling the live API."""
@@ -124,20 +144,25 @@ def run_nowcast(bucket: str, table: str | None = None, topic_arn: str | None = N
     snap = N.build_snapshot(hourly, models(), at)
     snap["source"] = "live"
 
-    if use_agents:
-        from kohranet.agents import generate_bulletin
-        bulletin = generate_bulletin(snap)
-    else:
-        rules = A.rule_based_bulletin(snap)
-        bulletin = {"issued_at": snap["issued_at"],
-                    "sectors": {k: {"items": v, "source": "rules"} for k, v in rules["sectors"].items()}}
+    rules = A.rule_based_bulletin(snap)
+    bulletin = {"issued_at": snap["issued_at"],
+                "sectors": {k: {"items": v, "source": "rules"} for k, v in rules["sectors"].items()}}
 
     prev = get_json(bucket, "bulletins/latest.json")
     stamp = _stamp(snap["issued_at"])
+    # Publish the map data and rule-based alerts first, so a slow or rate-limited LLM can never
+    # leave the live map stale. AI wording, if it arrives in time, replaces the bulletin text after.
     put_json(bucket, f"snapshots/{stamp}.json", snap)
     put_json(bucket, "snapshots/latest.json", snap, cache_seconds=60)
     put_json(bucket, f"bulletins/{stamp}.json", bulletin)
     put_json(bucket, "bulletins/latest.json", bulletin, cache_seconds=60)
+
+    if use_agents:
+        agent_bulletin = _bulletin_with_deadline(snap, BULLETIN_DEADLINE_S)
+        if agent_bulletin is not None:
+            bulletin = agent_bulletin
+            put_json(bucket, f"bulletins/{stamp}.json", bulletin)
+            put_json(bucket, "bulletins/latest.json", bulletin, cache_seconds=60)
     if table:
         write_alert_history(table, bulletin)
 

@@ -1,7 +1,10 @@
 """Fetch the latest METARs for the KohraNet stations from NOAA's Aviation Weather Center."""
 from __future__ import annotations
 
+import http.client
 import json
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -35,9 +38,16 @@ def fetch_awc(hours: int = 30, timeout: int = 20) -> list[dict]:
     ids = ",".join(s.icao for s in STATIONS)
     url = f"{AWC_URL}?{urllib.parse.urlencode({'ids': ids, 'hours': hours, 'format': 'json'})}"
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        body = resp.read()
-    return json.loads(body) if body.strip() else []
+    last = None
+    for attempt in range(4):  # the AWC API sometimes drops the connection mid-body
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                body = resp.read()
+            return json.loads(body) if body.strip() else []
+        except (http.client.IncompleteRead, urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as e:
+            last = e
+            time.sleep(2 * (attempt + 1))
+    raise last
 
 
 def latest_hourly(hours: int = 30) -> pd.DataFrame:
